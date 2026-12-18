@@ -308,6 +308,7 @@ box
   participant BFF
   participant "Auth Provider" as Auth
   database Redis
+  participant "Сервис Заявок" as Requests 
 end box
 
 User -> Web: Сохранить новую заявку
@@ -315,42 +316,55 @@ Web -> Gateway: POST /requests \nsession_id
 Gateway-> BFF: Маршрутизация
 BFF -> Auth: Проверка \nsession_id
 Auth -> Auth: Проверка access_token \nпо session_id
-break access_token валиден
+alt access_token валиден
   Auth --> BFF: session_id активна
-end
-note over Auth: access_token невалиден
-Auth -> Redis: проверить refresh_token
-break refresh_token валиден
-  Redis --> Auth: refresh_token валиден
-  Auth -> Redis: отозвать старый и \nсохранить новый токен
-  Auth --> BFF: session_id активна
-end
-note over Auth: refresh_token невалиден
-Auth --> BFF: 401
-BFF --> Gateway: 401
-Gateway --> Web: 401
-Web -> Web: Открыть \nмодальное окно \nавторизации
-Web --> User: Сессия истекла, \nвойдите снова, иначе заявка \nне будет сохранена
-User -> Web: Заполнить учетные данные
-Web -> Gateway: POST /auth
-Gateway -> BFF: Маршрутизация 
-BFF -> Auth: авторизация
-Auth -> Auth: Проверка учетных данных
-alt Верные учетные данные
-  Auth -> Redis: создание токенов и сессии
-  Redis--> Auth: успешно
-  Auth --> BFF: 200 session_id
-  BFF --> Gateway: 200 session_id
-  Gateway --> Web: 200 session_id
-  Web -> Web: закрывает модальное окно
-  Web -> Gateway: POST /requests \nsession_id
-else неверные учетные данные введены 3 раза
-  Web ->Web: закрывает можальное окно создания заявки без сохранения
-  Web -> User: открывает страницу входа в приложение
-end
+  BFF -> Requests: POST /requests
+else access_token невалиден
+  Auth -> Redis: проверить refresh_token
+  alt refresh_token валиден
+    Auth -> Redis: отозвать старый и \nсохранить новый токен
+    Auth --> BFF: session_id активна
+    BFF -> Requests: POST /requests
+  else refresh_token невалиден
+    Auth --> BFF: 401 Unauthorized
+    BFF --> Gateway: 401 Unauthorized
+    Gateway --> Web: 401 Unauthorized
+    Web -> Web: Открыть \nмодальное окно \nавторизации поверх \nформы создания заявки
+    Web --> User: Сессия истекла, \nвойдите снова, иначе заявка \nне будет сохранена
+
+    loop количество использованных попыток меньше трех
+      User -> Web: Заполнить учетные данные
+      Web -> Gateway: POST /auth
+      Gateway -> BFF: Маршрутизация 
+      BFF -> Auth: POST /auth
+      Auth -> Auth: Проверка учетных данных
+      alt Верные учетные данные
+        Auth -> Redis: создание токенов и сессии
+        Redis--> Auth: успешно
+        Auth --> BFF: 200 session_id
+        BFF --> Gateway: 200 session_id
+        Gateway --> Web: 200 session_id
+        break    
+      end
+    end
+  end
+        
+  alt пользователь авторизовался
+    Web -> Web: закрывает модальное окно \nавторизации 
+    Web -> Gateway: POST /requests \nsession_id
+    Gateway -> BFF: Маршрутизация
+    BFF -> Requests: POST /requests \nsession_id 
+    Requests --> BFF: 201 Created
+    BFF --> Gateway: 201 Created
+    Gateway --> Web: 201 Created
+    Web --> User: закрывает модальное окно \nсоздания заявки и \nотображает заявку в списке заявок
+  else
+    Web ->Web: закрывает модальное окно \nсоздания заявки без сохранения \nи модальное окно авторизации 
+    Web -> User: открывает страницу входа в приложение
+  end
+end 
 
 @enduml
-
 ```
 
 ##### 2.2.4.3. Описание потоков данных и методов <4. Ошибки авторизации и прав доступа>
