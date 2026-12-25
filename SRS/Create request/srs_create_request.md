@@ -131,12 +131,13 @@ box
     queue Kafka
 end box
 
+== Проверить роль и права пользователя на создание заявки ==
+User -> Web++: Авторизация в приложении
 note over User, Web: Пользователь открыл экран всех заявок
-note over Web, Gateway: Проверить роль и права пользователя на создание заявки
-Web -> Gateway: GET /requests/permissions \nrequests:create
+Web -> Gateway++: GET /requests/permissions \nrequests:create
 Gateway -> Gateway: Проверка подписи (JWKS), \nexp, iss, aud
-Gateway -> BFF: Маршрутизация \nX-Client-Type == client-web, \nX-User-Roles=user-roles
-BFF -> Requests: GET /requests/permissions \nX-User-Roles=user-roles \nrequests:create 
+Gateway -> BFF++: Маршрутизация \nX-Client-Type == client-web, \nX-User-Roles=user-roles
+BFF -> Requests++: GET /requests/permissions \nX-User-Roles=user-roles \nrequests:create 
 Requests -> Requests: Проверка прав на создание заявки
 
 alt Нет прав на создание заявки
@@ -145,39 +146,41 @@ alt Нет прав на создание заявки
     Gateway --> Web: 403 Прав нет
     Web --> User: Скрыть кнопку "Создать заявку"
 else Есть права на создание заявки
-    Requests --> BFF: 200 Права есть
-    BFF --> Gateway: 200 Права есть
-    Gateway --> Web: 200 Права есть
-    Web --> User: Отобразить кнопку "Создать заявку"
-    User -> Web: Нажать на кнопку "Создать заявку"
-    note over User, Web: Отображается модальное окно создания заявки, \nПользователь заполняет данные и нажимает на кнопку "Сохранить"
-    note over User, Web: Подробнее заполнение данных и \nвалидацию на клиенте см. сценарий \n2. Загрузка модального окна создания заявки и проверка UI
+    Requests --> BFF--: 200 Права есть
+    BFF --> Gateway--: 200 Права есть
+    Gateway --> Web--: 200 Права есть
+    Web --> User--: Отобразить кнопку "Создать заявку"
+end
 
+== Создание заявки ==
+    
+    User -> Web++: Нажать на кнопку "Создать заявку"
+    Web -> Web: Отображается модальное окно создания заявки
+    note over Web: Пользователь заполняет данные и нажимает на кнопку "Сохранить"
+    ref over User, Web: Подробнее заполнение данных и валидацию на клиенте см. сценарий \n"2. Загрузка модального окна создания заявки и проверка UI"
     note over Web, Gateway: Валидация на клиенте пройдена
-    Web -> Gateway: POST /requests/form-data
-    Gateway -> BFF: Маршрутизация \nX-Client-Type == client-web, \nX-User-Roles=user-roles
+    Web -> Gateway++: POST /requests/form-data
+    Gateway -> BFF++: Маршрутизация \nX-Client-Type == client-web, \nX-User-Roles=user-roles
     BFF -> BFF: Валидация данных 
     note over BFF: При ошибках валидации данных \nсервер возвращает ответ 422 \nс набором некорректно заполненных полей \n[{field, message}, ...]
 
-    BFF -> Requests: POST /requests
+    BFF -> Requests++: POST /requests
     Requests -> Requests: Проверка прав на создание заявки
     note over Requests: Если на момент создания заявки права отозваны, \nсервис возвращает ошибку 403
     Requests -> Requests: Валидация данных
     note over Requests: При ошибках валидации данных \nсервер возвращает ответ 422 \nс набором некорректно заполненных полей \n[{field, message}, ...]
-    Requests -> DB: Запись в БД
-    DB --> Requests: Успешно создана
-    Requests -> Kafka: Событие "Создана новая заявка"
+    Requests -> DB++: Запись в БД
+    DB --> Requests--: Успешно создана
+    Requests ->> Kafka: Событие "Создана новая заявка"
 
-    Kafka -> Audit: Создана новая заявка
-    Kafka -> Notification: Создана новая заявка
+    Kafka ->> Audit: Создана новая заявка
+    Kafka ->> Notification: Создана новая заявка
 
-    Requests --> BFF: Ответ 201 Заявка успешно создана
-    BFF --> Gateway: Ответ 201 Заявка успешно создана
-    Gateway --> Web: Ответ 201 Заявка успешно создана
+    Requests --> BFF--: Ответ 201 Заявка успешно создана
+    BFF --> Gateway--: Ответ 201 Заявка успешно создана
+    Gateway --> Web--: Ответ 201 Заявка успешно создана
     Web -> Web: Модальное окно \n закрывается
-    Web --> User: Новая заявка \n отображается \nв списке заявок 
-
-end
+    Web --> User--: Новая заявка \n отображается \nв списке заявок 
 @enduml
 ```
 
@@ -223,19 +226,19 @@ box
   queue Kafka
 end box
 
-note over User, Web: Диспетчер нажал на кнопку "Создать заявку"
 
-Web -> Gateway: GET /requests/form-data
-Gateway -> BFF: GET /requests/form-data
+User -> Web++: нажал на кнопку "Создать заявку"
+Web -> Gateway++: GET /requests/form-data
+Gateway -> BFF++: GET /requests/form-data
 note over BFF: Загрузка справочников
-BFF -> Customers: GET /customers
-Customers --> BFF: 200 data: [customers]
-BFF -> Employees: GET /employees?role=master
-Employees--> BFF: 200 data: [employees]
+BFF -> Customers++: GET /customers
+Customers --> BFF--: 200 data: [customers]
+BFF -> Employees++: GET /employees?role=master
+Employees--> BFF--: 200 data: [employees]
 BFF -> BFF: Предзаполнить \nДату регистрации \nтекущей датой
 BFF -> BFF: Сформировать форму создания заявки
-BFF -> Gateway: Ответ 200 form-data
-Gateway -> Web: Ответ 200 form-data
+BFF -> Gateway--: Ответ 200 form-data
+Gateway -> Web--: Ответ 200 form-data
 Web -> User: Отобразить модальное окно \nсоздания заявки
 
 note over User, Web: заполнение полей заявки
@@ -244,12 +247,12 @@ Web --> User: Отобразить список клиентов
 User -> Web: Выбрать клиента
 Web -> Web: Заполнение \nСрока выполнения \nпо клиенту по SLA
 note over Web, Gateway: загрузка представителей клиента, объектов обслуживания клиента - два параллельных запроса
-Web -> Gateway: \nGET /customer_contacts/{customer_id}, \nGET /customer_service_objects/{customer_id}
-Gateway -> BFF: Маршрутизация
-BFF -> Customers: \nGET /customer_contacts/{customer_id}, \nGET /customer_service_objects/{customer_id}
-Customers --> BFF: \n200 data: [customer_contacts], \n200 data: [customer_service_objects ]
-BFF --> Gateway: Список представителей клиента, \nСписок объектов обслуживания клиента
-Gateway --> Web: Список представителей клиента, \nСписок объектов обслуживания клиента
+Web -> Gateway++: \nGET /customer_contacts/{customer_id}, \nGET /customer_service_objects/{customer_id}
+Gateway -> BFF++: Маршрутизация
+BFF -> Customers++: \nGET /customer_contacts/{customer_id}, \nGET /customer_service_objects/{customer_id}
+Customers --> BFF--: \n200 data: [customer_contacts], \n200 data: [customer_service_objects ]
+BFF --> Gateway--: Список представителей клиента, \nСписок объектов обслуживания клиента
+Gateway --> Web--: Список представителей клиента, \nСписок объектов обслуживания клиента
 User -> Web: Найти инициатора
 Web --> User: Отобразить список представителей выбранного клиента
 User -> Web: Выбрать представителя клиента
@@ -267,18 +270,60 @@ note over User, Web: Пользователь может отменить соз
 User -> Web: Заполнить данные заявки и нажать на кнопку "Сохранить"
 Web -> Web: Блокировать кнопку "Сохранить" \nи отобразить loader
   note over User, Web: FSM валидирует все поля одновременно. Все ошибки показываются сразу.
-  alt Не заполнены обязательные поля
+  opt Не заполнены обязательные поля
     Web --> User: Сообщение "Заполните все обязательные поля"
   end
-  alt Срок выполнения некорректен (не дата/время в будущем)
+  opt Срок выполнения некорректен (не дата/время в будущем)
     Web --> User: Сообщение "Срок выполнения должен быть в будущем"
   end
 Web -> Web: Модальное окно остаётся открытым \nКнопка "Сохранить" разблокирована, \nloader скрыт
 
 note over User, Web: При успешной валидации \nзапрос на создание заявки отправляется на сервер. \nПодробнее см. сценарий 1.
-
+deactivate Web
 @enduml
 ```
+
+==Комментарий начало==
+**Для POST важно предусмотреть ключ идемпотентности иначе может быть такой сценарий**
+1. Запрос дошёл до сервиса.
+2. Заявка сохранена.
+3. Ответ потерялся либо Gateway перестал ждать.
+4. Клиент получил сетевую ошибку или 504.
+5. Клиент сохраняет локально и впоследствии отправляет её повторно.
+6. В сервсие одна заявка два раза
+
+Что изменить:
+- Разделить «запрос ещё не отправлялся», «результат отправки неизвестен» и «сохранение подтверждено сервером».
+- Для неизвестного результата показывать, например: «Не удалось подтвердить сохранение. Проверим результат при восстановлении соединения».
+- После подтверждения заменить локальное представление серверной заявкой, а не добавлять вторую строку.
+
+про ключ нужно пррописать
+1. срок жизни
+2. если ключ тот же, а тело изменилось
+
+
+
+**Первая схема с kafka**
+- Хорошо бы использовать паттерн transactional outbox, много элементов, есть шанс что отвалится или брокер или аудит и непонятно как поведет себя система, что получит полтьзщователь. Нужно гарантировать доставку и консистентность.
+
+
+**BFF не должен дублировать все правила сервиса**
+Сейчас BFF и сервис выполняют одинаковую проверку обязательности, форматов и ссылочной целостности.
+
+Я бы разделил:
+- FE - Удобство ввода, предварительная проверка, состояния интерфейса
+- Gateway - Общие политики доступа и маршрутизации согласно архитектуре
+- BFF - Контракт конкретного канала, агрегация и преобразование
+- Сервис заявок - Авторизация операции, бизнес-правила, целостность создаваемой заявки
+BFF может проверять синтаксис своего запроса, но окончательное решение о допустимости бизнес-операции должно быть в сервисе.
+
+**Методы**
+1. form-data по логике GET
+
+**Почитать**
+1. https://www.rfc-editor.org/rfc/rfc9457.html#name-the-problem-details-json-ob как ошибка в api офрмлять
+
+==Комментарий конец==
 
 ##### 2.2.2.3. Описание потоков данных и методов <2. Загрузка модального окна создания заявки и проверка UI>
 
@@ -309,14 +354,13 @@ box
   participant BFF
   participant "Сервис Заявок" as Requests
 end box
-
-note over User, Web: Пользователь нажал на кнопку "Сохранить заявку"
+User -> Web++: нажал на кнопку "Сохранить заявку"
 alt Нет сети (сетевая ошибка)
   Web -> Web: Ошибка сети \n(ERR_NETWORK / Failed to fetch)
 else Сеть есть
-  Web -> Gateway: POST /requests 
-  Gateway -> BFF: Маршрутизация \nX-Client-Type == client-web
-  BFF -> Requests: POST /requests
+  Web -> Gateway++: POST /requests 
+  Gateway -> BFF++: Маршрутизация \nX-Client-Type == client-web
+  BFF -> Requests++: POST /requests
   alt Таймаут
     Requests --> BFF: Таймаут
     BFF --> Gateway: Ответ 504
@@ -330,9 +374,9 @@ else Сеть есть
     BFF --> Gateway: Ответ 503
     Gateway --> Web: Ответ 503
   else Внутренняя ошибка сервера
-    Requests --> BFF: Внутренняя ошибка
-    BFF --> Gateway: Ответ 500
-    Gateway --> Web: Ответ 500  
+    Requests --> BFF--: Внутренняя ошибка
+    BFF --> Gateway--: Ответ 500
+    Gateway --> Web--: Ответ 500  
 end
 
 alt Ошибка (нет сети или 5xx)
